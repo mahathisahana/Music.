@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#eef4ff">
+  <title>AI Music Studio | Create your own sound</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#"><span class="brand-mark">♫</span><span>sonora<span class="brand-dot">.</span><small>AI MUSIC STUDIO</small></span></a>
+      <div class="side-label">WORKSPACE</div>
+      <a class="nav-item active" href="#create"><span>✦</span> Create music</a>
+      <a class="nav-item" href="#library"><span>▤</span> Your creations</a>
+      <div class="side-note">
+        <div class="note-icon">♪</div>
+        <strong>Make something<br>beautiful.</strong>
+        <p>Turn a small idea into a whole new sound.</p>
+      </div>
+      <div class="sidebar-footer"><span class="status-dot"></span> Studio is ready</div>
+    </aside>
+
+    <main class="main-content">
+      <header class="topbar">
+        <div><div class="eyebrow">YOUR CREATIVE SPACE</div><h1>Music, made by you<span class="heading-sparkle">✳</span></h1></div>
+        <div class="top-pill"><span class="avatar">M</span><span>My Studio</span></div>
+      </header>
+
+      <section class="welcome-card">
+        <div class="welcome-copy">
+          <span class="tiny-tag">A LITTLE AI. A LOT OF CREATIVITY.</span>
+          <h2>What does your<br>next sound like?</h2>
+          <p>Choose a mood, set your pace, and let the music begin.</p>
+          <a href="#create" class="welcome-link">Start creating <span>↗</span></a>
+        </div>
+        <div class="artwork" aria-hidden="true">
+          <div class="orb orb-one"></div><div class="orb orb-two"></div>
+          <div class="sound-wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="music-note note-a">♪</div><div class="music-note note-b">♫</div>
+        </div>
+      </section>
+
+      <section class="creator-section" id="create">
+        <div class="section-heading"><div><div class="eyebrow">THE COMPOSER</div><h2>Create a track</h2></div><span class="step-label">01 — SET YOUR SOUND</span></div>
+        <div class="creator-grid">
+          <div class="settings-panel">
+            <label class="field-label">Choose a genre</label>
+            <div class="genre-grid" id="genreGrid">
+              <button class="genre selected" data-genre="Classical"><span class="genre-icon">🎹</span><b>Classical</b><small>Elegant & timeless</small></button>
+              <button class="genre" data-genre="Jazz"><span class="genre-icon">🎷</span><b>Jazz</b><small>Warm & expressive</small></button>
+              <button class="genre" data-genre="Pop"><span class="genre-icon">🎧</span><b>Pop</b><small>Bright & catchy</small></button>
+              <button class="genre" data-genre="Ambient"><span class="genre-icon">☁</span><b>Ambient</b><small>Calm & spacious</small></button>
+            </div>
+            <div class="control-row"><label class="field-label" for="tempo">Tempo <span id="tempoValue">110 BPM</span></label><input id="tempo" type="range" min="60" max="180" value="110"></div>
+            <div class="control-row"><label class="field-label" for="duration">Track length <span id="durationValue">30 seconds</span></label><input id="duration" type="range" min="10" max="60" step="5" value="30"></div>
+            <div class="control-row"><label class="field-label" for="instrument">Sound</label><select id="instrument"><option value="piano">Soft piano</option><option value="synth">Warm synth</option><option value="bell">Dream bells</option></select></div>
+            <button class="generate-btn" id="generateBtn"><span>✦</span> Generate my music <span class="btn-arrow">↗</span></button>
+            <p class="helper-text">Your track is created in your browser. No account needed.</p>
+          </div>
+
+          <div class="preview-panel">
+            <div class="preview-top"><span class="preview-label">NOW CREATING</span><span class="live-indicator"><i></i> READY</span></div>
+            <div class="record-art" id="recordArt"><div class="record"><div class="record-groove"></div><div class="record-center">♫</div></div><div class="record-caption">YOUR NEXT<br>FAVOURITE TRACK</div></div>
+            <div class="track-info"><div><h3 id="trackName">A New Beginning</h3><p id="trackMeta">Classical · 110 BPM · 30 sec</p></div><span class="track-number">#01</span></div>
+            <div class="player-controls">
+              <button class="round-control" id="stopBtn" title="Stop" aria-label="Stop">■</button>
+              <button class="play-control" id="playBtn" title="Play" aria-label="Play">▶</button>
+              <span class="player-time" id="playerTime">00:00</span>
+              <div class="progress-track"><div id="progressBar"></div></div>
+              <span class="player-time" id="totalTime">00:30</span>
+            </div>
+            <div class="download-row"><span id="statusText">Your composition is ready to begin.</span><button id="downloadBtn" class="download-btn" disabled>↓ Download MIDI</button></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="library-section" id="library">
+        <div class="section-heading"><div><div class="eyebrow">MADE IN YOUR STUDIO</div><h2>Your creations</h2></div><span class="library-count" id="libraryCount">0 TRACKS</span></div>
+        <div class="empty-state" id="emptyState"><span>♫</span><div><b>Your music collection starts here</b><p>Generate a track and it will appear in this space.</p></div></div>
+        <div class="track-list" id="trackList"></div>
+      </section>
+      <footer>SONORA STUDIO <span>·</span> Create freely. Listen endlessly.</footer>
+    </main>
+  </div>
+  <script src="script.js"></script>
+</body>
+</html>

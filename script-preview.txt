@@ -1,0 +1,208 @@
+const $ = (id) => document.getElementById(id);
+let selectedGenre = "Classical";
+let currentTrack = null;
+let audioContext = null;
+let activeNodes = [];
+let playbackTimer = null;
+let startedAt = 0;
+let elapsedBeforePause = 0;
+let isPlaying = false;
+let savedTracks = [];
+
+$("genreGrid").addEventListener("click", (event) => {
+  const button = event.target.closest(".genre");
+  if (!button) return;
+  document.querySelectorAll(".genre").forEach(b => b.classList.remove("selected"));
+  button.classList.add("selected");
+  selectedGenre = button.dataset.genre;
+});
+$("tempo").addEventListener("input", () => $("tempoValue").textContent = `${$("tempo").value} BPM`);
+$("duration").addEventListener("input", () => $("durationValue").textContent = `${$("duration").value} seconds`);
+
+function makeNotes(genre, bpm, seconds) {
+  const scales = {
+    Classical: [60,62,64,65,67,69,71,72,74,76,77,79],
+    Jazz: [60,62,63,65,67,69,70,72,74,75,77,79],
+    Pop: [60,62,64,67,69,72,74,76,79],
+    Ambient: [55,57,60,62,64,67,69,72,74,76]
+  };
+  const scale = scales[genre] || scales.Classical;
+  const beat = 60 / bpm;
+  const count = Math.max(12, Math.floor(seconds / beat));
+  const notes = [];
+  let previous = scale[Math.floor(Math.random() * scale.length)];
+  for (let i = 0; i < count; i++) {
+    let pitch;
+    if (genre === "Ambient" && i % 4 === 0) pitch = scale[Math.floor(Math.random()*scale.length)] - 12;
+    else if (genre === "Jazz" && Math.random() > .68) pitch = scale[Math.floor(Math.random()*scale.length)] + 12;
+    else {
+      const nearby = scale.filter(n => Math.abs(n - previous) <= (genre === "Classical" ? 5 : 7));
+      pitch = nearby[Math.floor(Math.random() * nearby.length)] || scale[0];
+    }
+    previous = pitch;
+    const duration = genre === "Ambient" ? beat * 1.7 : beat * (i % 4 === 3 ? .7 : .48);
+    notes.push({pitch, start: i * beat, duration, velocity: 70 + Math.floor(Math.random()*23)});
+  }
+  return notes;
+}
+
+function generateTrack() {
+  stopPlayback();
+  const genre = selectedGenre;
+  const bpm = Number($("tempo").value);
+  const duration = Number($("duration").value);
+  const instrument = $("instrument").value;
+  const notes = makeNotes(genre, bpm, duration);
+  currentTrack = { name: `${genre} ${["Daydream","Sketch","Waves","Reflections","Journey"][Math.floor(Math.random()*5)]}`, genre, bpm, duration, instrument, notes };
+  $("trackName").textContent = currentTrack.name;
+  $("trackMeta").textContent = `${genre} · ${bpm} BPM · ${duration} sec`;
+  $("totalTime").textContent = formatTime(duration);
+  $("playerTime").textContent = "00:00";
+  $("progressBar").style.width = "0%";
+  $("statusText").textContent = "Your new composition is ready.";
+  $("downloadBtn").disabled = false;
+  $("playBtn").textContent = "▶";
+  $("recordArt").querySelector(".record").classList.remove("playing");
+  savedTracks.unshift({...currentTrack});
+  renderLibrary();
+}
+$("generateBtn").addEventListener("click", () => {
+  $("generateBtn").disabled = true;
+  $("generateBtn").innerHTML = "✦ Composing your track…";
+  setTimeout(() => {
+    generateTrack();
+    $("generateBtn").disabled = false;
+    $("generateBtn").innerHTML = '<span>✦</span> Generate my music <span class="btn-arrow">↗</span>';
+  }, 450);
+});
+
+function ensureAudio() {
+  if (!audioContext) audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  if (audioContext.state === "suspended") audioContext.resume();
+}
+function frequency(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+function playNote(note, when, track) {
+  const osc = audioContext.createOscillator();
+  const gain = audioContext.createGain();
+  const master = audioContext.createGain();
+  const wave = track.instrument === "bell" ? "sine" : track.instrument === "synth" ? "sawtooth" : "triangle";
+  osc.type = wave;
+  osc.frequency.value = frequency(note.pitch);
+  master.gain.value = track.instrument === "synth" ? .045 : .075;
+  const start = when + note.start;
+  const end = start + Math.max(.12, note.duration);
+  gain.gain.setValueAtTime(0.0001, start);
+  gain.gain.exponentialRampToValueAtTime((note.velocity/127)*.22, start + .025);
+  gain.gain.exponentialRampToValueAtTime(0.0001, end);
+  osc.connect(gain); gain.connect(master); master.connect(audioContext.destination);
+  osc.start(start); osc.stop(end + .04);
+  activeNodes.push(osc);
+}
+function startPlayback() {
+  if (!currentTrack) { $("statusText").textContent = "Generate a track first."; return; }
+  ensureAudio();
+  const remaining = currentTrack.duration - elapsedBeforePause;
+  if (remaining <= 0) elapsedBeforePause = 0;
+  const offset = elapsedBeforePause;
+  startedAt = audioContext.currentTime;
+  activeNodes = [];
+  currentTrack.notes.filter(n => n.start + n.duration > offset).forEach(n => {
+    const adjusted = {...n, start: Math.max(0, n.start - offset)};
+    playNote(adjusted, startedAt, currentTrack);
+  });
+  isPlaying = true;
+  $("playBtn").textContent = "Ⅱ";
+  $("recordArt").querySelector(".record").classList.add("playing");
+  $("statusText").textContent = "Now playing your composition.";
+  clearInterval(playbackTimer);
+  playbackTimer = setInterval(updateProgress, 150);
+}
+function updateProgress() {
+  if (!isPlaying) return;
+  const elapsed = elapsedBeforePause + (audioContext.currentTime - startedAt);
+  const safe = Math.min(elapsed, currentTrack.duration);
+  $("playerTime").textContent = formatTime(safe);
+  $("progressBar").style.width = `${safe/currentTrack.duration*100}%`;
+  if (safe >= currentTrack.duration) stopPlayback(true);
+}
+function pausePlayback() {
+  if (!isPlaying) return;
+  elapsedBeforePause += audioContext.currentTime - startedAt;
+  isPlaying = false;
+  activeNodes.forEach(n => { try { n.stop(); } catch(e) {} });
+  clearInterval(playbackTimer);
+  $("playBtn").textContent = "▶";
+  $("recordArt").querySelector(".record").classList.remove("playing");
+  $("statusText").textContent = "Playback paused.";
+}
+function stopPlayback(finished = false) {
+  isPlaying = false;
+  clearInterval(playbackTimer);
+  activeNodes.forEach(n => { try { n.stop(); } catch(e) {} });
+  activeNodes = [];
+  elapsedBeforePause = 0;
+  $("playBtn").textContent = "▶";
+  $("recordArt").querySelector(".record").classList.remove("playing");
+  if (currentTrack) {
+    $("playerTime").textContent = finished ? formatTime(currentTrack.duration) : "00:00";
+    $("progressBar").style.width = finished ? "100%" : "0%";
+    $("statusText").textContent = finished ? "Track finished. Play it again anytime." : "Playback stopped.";
+  }
+}
+$("playBtn").addEventListener("click", () => isPlaying ? pausePlayback() : startPlayback());
+$("stopBtn").addEventListener("click", () => stopPlayback());
+
+function formatTime(value) {
+  const s = Math.floor(value);
+  return `${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}`;
+}
+function vlq(value) {
+  let buffer = value & 0x7f, bytes = [];
+  while ((value >>= 7)) { buffer <<= 8; buffer |= ((value & 0x7f) | 0x80); }
+  while (true) { bytes.push(buffer & 255); if (buffer & 128) buffer >>= 8; else break; }
+  return bytes;
+}
+function makeMidi(track) {
+  const events = [];
+  const ticksPerBeat = 480;
+  const tempoMicros = Math.round(60000000 / track.bpm);
+  events.push({tick:0, bytes:[0xff,0x51,0x03,(tempoMicros>>16)&255,(tempoMicros>>8)&255,tempoMicros&255]});
+  track.notes.forEach(n => {
+    const start = Math.round(n.start * track.bpm / 60 * ticksPerBeat);
+    const end = Math.round((n.start+n.duration) * track.bpm / 60 * ticksPerBeat);
+    events.push({tick:start,bytes:[0x90,n.pitch,n.velocity]});
+    events.push({tick:end,bytes:[0x80,n.pitch,0]});
+  });
+  events.push({tick:Math.round((track.duration+1)*track.bpm/60*ticksPerBeat),bytes:[0xff,0x2f,0]});
+  events.sort((a,b)=>a.tick-b.tick);
+  const data=[]; let last=0;
+  events.forEach(e=>{data.push(...vlq(e.tick-last),...e.bytes);last=e.tick;});
+  const header=[0x4d,0x54,0x68,0x64,0,0,0,6,0,0,0,1,1,0xe0];
+  const len=data.length;
+  const chunk=[0x4d,0x54,0x72,0x6b,(len>>>24)&255,(len>>>16)&255,(len>>>8)&255,len&255,...data];
+  return new Blob([new Uint8Array([...header,...chunk])],{type:"audio/midi"});
+}
+$("downloadBtn").addEventListener("click", () => {
+  if (!currentTrack) return;
+  const url = URL.createObjectURL(makeMidi(currentTrack));
+  const a = document.createElement("a");
+  a.href = url; a.download = `${currentTrack.name.toLowerCase().replaceAll(" ","-")}.mid`;
+  a.click(); URL.revokeObjectURL(url);
+  $("statusText").textContent = "MIDI file downloaded.";
+});
+function renderLibrary() {
+  $("libraryCount").textContent = `${savedTracks.length} TRACK${savedTracks.length===1?"":"S"}`;
+  $("emptyState").style.display = savedTracks.length ? "none" : "flex";
+  $("trackList").innerHTML = "";
+  savedTracks.forEach((t,i) => {
+    const row = document.createElement("div"); row.className = "saved-track";
+    const info = document.createElement("div");
+    const name = document.createElement("strong"); name.textContent = t.name;
+    const meta = document.createElement("small"); meta.textContent = `${t.genre} · ${t.bpm} BPM · ${t.duration}s`;
+    info.append(name,meta);
+    const btn = document.createElement("button"); btn.textContent = "Load track";
+    btn.addEventListener("click",()=>{currentTrack=t;$("trackName").textContent=t.name;$("trackMeta").textContent=`${t.genre} · ${t.bpm} BPM · ${t.duration} sec`;$("totalTime").textContent=formatTime(t.duration);$("downloadBtn").disabled=false;stopPlayback();document.querySelector("#create").scrollIntoView({behavior:"smooth"});});
+    row.append(info,btn); $("trackList").append(row);
+  });
+}
+generateTrack();

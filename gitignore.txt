@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+*.keras
+*.pkl
+data/midi_songs/*
+!data/midi_songs/.gitkeep
